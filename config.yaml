@@ -1,0 +1,89 @@
+# =============================================================================
+# Config — StageManager Demo
+# =============================================================================
+# This config defines training stages with different modalities, loss weights,
+# and behaviors. StageManager reads these stages and orchestrates which losses
+# are active at each epoch, demonstrating how the same model can be trained
+# with stage-specific logic without manual epoch-range if/else in training code.
+# =============================================================================
+
+MODEL:
+  hidden_dim: 64
+  num_classes: 10
+
+SOLVER:
+  LR: 0.001
+  BATCH_SIZE: 8
+  MAX_EPOCH: 15
+
+  # ---- Training Stages ----
+  # Each stage is defined by:
+  #   - NumberOfEpochs: how many epochs this stage runs
+  #   - enabled_modals: which modalities + loss functions + their weights
+  #   - enable_print: whether to print detailed logs in this stage
+  #   - enable_save:  whether to save checkpoints in this stage
+  #   - save_dir:     where to save outputs for this stage
+  #
+  # The total epochs = sum(NumberOfEpochs) across stages.
+  # StageManager automatically converts these into epoch ranges.
+  training_stages:
+    - stage_name: "Stage 1 — Embedding Pretrain"
+      # Only 'e' modality (query losses). No visual modalities yet.
+      NumberOfEpochs: 5
+      enabled_modals:
+        - e:
+            video_queries_loss: 1.0
+            frame_queries_loss: 0.5
+      enable_print: true
+      enable_save: false
+      save_dir: "./outputs/stage1"
+
+    - stage_name: "Stage 2 — Visual Modality Warmup"
+      # 'v' and 'f' modalities active. 'e' is turned off.
+      # Different weights for different loss components.
+      NumberOfEpochs: 5
+      enabled_modals:
+        - v:
+            iou_bce: 2.0
+            ContrastiveLoss: 1.5
+        - f:
+            iou_bce: 1.0
+            ContrastiveLoss: 0.8
+      enable_print: false
+      enable_save: true
+      save_dir: "./outputs/stage2"
+
+    - stage_name: "Stage 3 — Full Multi-Modal Training"
+      # All modalities active with fine-tuned weights.
+      # Also includes cross-modal alignment loss (vf).
+      NumberOfEpochs: 5
+      enabled_modals:
+        - e:
+            video_queries_loss: 0.5
+            frame_queries_loss: 0.3
+        - v:
+            iou_bce: 1.0
+            ContrastiveLoss: 1.0
+        - f:
+            iou_bce: 0.8
+            ContrastiveLoss: 0.6
+        - vf:
+            clip_align: 1.0
+            Lclip_align: 0.5
+      enable_print: true
+      enable_save: true
+      save_dir: "./outputs/stage3"
+
+  # ---- Test Stage ----
+  test_stage:
+    enable_print: true
+    save_dir: "./outputs/test"
+    v_weight: 1.0
+    f_weight: 1.0
+
+DATALOADER:
+  NUM_WORKERS: 2
+
+DATASETS:
+  train_size: 100
+  test_size: 20
