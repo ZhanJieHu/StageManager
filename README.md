@@ -113,6 +113,6 @@ total_loss.backward()
 
 ## Requirements
 
-- Python 3.8+
-- PyTorch 2.0+
+- Python
+- PyTorch
 - PyYAML
